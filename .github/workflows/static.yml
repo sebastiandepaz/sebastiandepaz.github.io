@@ -27,6 +27,23 @@ jobs:
           test -f site/index.html
           test -f site/demo.html
           test -f site/sql-report/index.html
+      - name: Add Cloudflare Web Analytics
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          snippet = b"""<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "ab881a1574fe4479944224fc6152088b"}'></script><!-- End Cloudflare Web Analytics -->"""
+          for path in (Path('site/index.html'), Path('site/sql-report/index.html')):
+              html = path.read_bytes()
+              if b'static.cloudflareinsights.com/beacon.min.js' in html:
+                  continue
+              closing_body = re.search(rb'</body\s*>', html, re.IGNORECASE)
+              if closing_body is None:
+                  raise SystemExit(f'Missing closing body tag in {path}')
+              position = closing_body.start()
+              path.write_bytes(html[:position] + snippet + b'\n' + html[position:])
+          PY
       - name: Upload portfolio
         uses: actions/upload-pages-artifact@v3
         with:
